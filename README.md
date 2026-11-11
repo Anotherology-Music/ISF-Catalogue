@@ -14,7 +14,7 @@ the parts that took real effort to get right.
 | `src/isf-webgl-core.js` | ISF → WebGL1: header parsing, GLSL preprocessing, vertex-shader generation, uniform binding, failure classification |
 | `src/isf-controls.js` | ISF `INPUTS` → working UI controls |
 | `magic/magic_lib.py` | decoder for MMV `.magic` project files |
-| `magic/connect_inputs.py` | writes MIDI CC mappings into an MMV project |
+| `magic/connect_inputs.py` | writes MIDI connections (CC, Pitch Bend, Channel Pressure) into an MMV project |
 | `docs/INTEGRATION-BRIEF.md` | full assessment: capabilities, limitations, traps |
 
 ## Things worth knowing
@@ -38,6 +38,44 @@ context, so recycling requires a new `<canvas>` or it silently does nothing.
 The prefix is random per save, not a checksum, so it can be preserved verbatim.
 Shader references live in `<Node isfFilename="..." pluginName="...">`;
 `isfFilename` is what MMV loads, `pluginName` is only the node's label.
+
+**Element ids are namespaced per element type.** A `Layer id="2"`, a
+`Track id="2"` and an `InputValue id="2"` are three different things in the same
+file. Checking ids for global uniqueness reports dozens of false clashes on a
+project MMV wrote itself.
+
+**MIDI feature numbers**, read off a project with one control connected to each
+kind of message by hand:
+
+| `feature` | message | `subFeature` |
+|---|---|---|
+| `1` | Pitch Bend | `0` |
+| `3` | MIDI CC | the CC number |
+| `5` | Channel Pressure | `0` |
+
+Only MIDI CC carries a number. Pitch Bend and Channel Pressure do not, because
+there is one stream of each **per MIDI channel** — the channel is the address.
+
+**A control does not name its channel.** It names a Layer (what the UI calls a
+Source) via `layerID`; the Layer names a Track; the Track carries the device and
+channel:
+
+```xml
+<InputValue name="Tilt" layerID="3" feature="1" subFeature="0" .../>
+<Layer name="Laser Tilt PB" id="3" trackID="282" .../>
+<Track id="282" channel="8" name="Out to Visuals" isMidi="1"/>
+```
+
+The consequence is easy to miss: three independent Pitch Bend controls — a
+laser's yaw, tilt and roll — need three channels and therefore three Sources
+inside one project. Anything generating connections has to work per channel, not
+per project. Layer names are cosmetic; MMV's Project Import matches on device +
+channel and renames on collision.
+
+**A `.magic` cannot safely be edited while MMV has it open.** MMV takes no file
+lock, but it holds the project in memory and reserialises all of it on its next
+save, so an outside edit is written, verifies clean, and is then silently
+discarded. Generate a new project and use MMV's Project Import instead.
 
 ## Limitations
 

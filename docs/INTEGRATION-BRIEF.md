@@ -50,7 +50,7 @@ build\assemble.py           injects the data blob + guide into the template
 build\build_catalogue.py    scans disk, parses ISF headers, emits the data blob
 build\catalogue_server.py   optional localhost helper: move/delete with safety
 build\magic_lib.py          decoder for MMV .magic project files
-build\connect_inputs.py     wires ISF inputs to sequential MIDI CCs in a project
+build\connect_inputs.py     wires ISF inputs to MIDI (CC / Pitch Bend / Channel Pressure)
 build\xref.py               shader ↔ project cross-reference
 build\rewrite_refs.py       safely repoint a project's shader reference
 roots.json                  which disk locations get scanned
@@ -83,10 +83,15 @@ Also likely relevant to MME specifically:
   `INPUT`: slider for `float`, **dropdown for `long` using `VALUES`/`LABELS`**,
   colour picker, checkbox, two sliders for `point2D`. If MME needs to render ISF
   parameter UI, this is done.
-- **`connect_inputs.py`** — writes MIDI CC mappings *into* a `.magic` project:
-  sets `linked=1`, `feature=3`, `subFeature=<CC number>` on each `InputValue` and
-  copies the `ValueOperator` block. This is squarely MIDI-editor territory and
-  may be the single most directly relevant piece to you.
+- **`connect_inputs.py`** — writes MIDI connections *into* a `.magic` project:
+  sets `linked=1`, `feature`, `subFeature` on each `InputValue` and copies the
+  `ValueOperator` block. `feature` is `1` for Pitch Bend, `3` for MIDI CC and `5`
+  for Channel Pressure; only MIDI CC carries a number in `subFeature`, since
+  there is one Pitch Bend and one Channel Pressure stream *per MIDI channel*.
+  The channel itself is not on the control — it comes from the Layer that
+  `layerID` points at, so several channels in one project means several Layers.
+  This is squarely MIDI-editor territory and may be the single most directly
+  relevant piece to you.
 - **`magic_lib.py`** — `.magic` files are a short prefix followed by a **zlib
   stream containing XML**. Locate the stream by scanning the first ~64 bytes for
   a zlib signature (`78 9c`/`78 01`/`78 da`/`78 5e`); the prefix length varies.
